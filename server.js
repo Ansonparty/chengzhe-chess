@@ -4,9 +4,8 @@ const fs = require('fs');
 const path = require('path');
 
 const server = http.createServer((req, res) => {
-  let filePath = path.join(__dirname, 'index.html');
-  if (req.url !== '/' && req.url !== '/index.html') {
-    res.writeHead(404); res.end('Not Found'); return;
+    let fp = path.join(__dirname, req.url === '/manifest.json' ? 'manifest.json' : req.url === '/sw.js' ? 'sw.js' : 'index.html');
+
   }
   fs.readFile(filePath, (err, data) => {
     if (err) { res.writeHead(500); res.end('Error'); return; }
