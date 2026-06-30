@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="象棋对弈">
+<link rel="manifest" href="manifest.json">
+<title>承哲与老爸的国际象棋 ♟</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:#E6F4EA;background-image:repeating-linear-gradient(45deg,transparent,transparent 20px,rgba(93,155,79,.06) 20px,rgba(93,155,79,.06) 40px),repeating-linear-gradient(-45deg,transparent,transparent 20px,rgba(93,155,79,.06) 20px,rgba(93,155,79,.06) 40px);font-family:'PingFang SC','Sarasa Gothic SC','Microsoft YaHei',sans-serif;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:12px}
+.app{width:100%;max-width:420px;display:flex;flex-direction:column;min-height:95vh;display:none}
+.app.show{display:flex}
+
+/* 大厅 */
+.lobby{display:none;flex-direction:column;align-items:center;gap:20px;padding:40px 20px;width:100%;max-width:360px}
+.lobby.show{display:flex}
+.lobby .cat{font-size:64px;animation:bounce .8s infinite alternate;cursor:pointer;user-select:none;transition:transform .15s}
+.lobby .cat:active{transform:scale(1.3)}
+.lobby h1{font-size:22px;color:#1B4332;text-align:center;line-height:1.4}
+.lobby .card{background:#fff;border-radius:16px;padding:24px;width:100%;box-shadow:0 4px 16px rgba(0,0,0,.06);display:flex;flex-direction:column;gap:14px}
+.lobby .card h3{font-size:15px;color:#1B4332;text-align:center}
+.lobby .code-display{font-size:40px;font-weight:900;color:#5D9B4F;text-align:center;letter-spacing:8px;font-family:'Inter',monospace}
+.lobby .hint{font-size:13px;color:#888;text-align:center}
+.lobby input{border:2px solid #D4E8D8;border-radius:10px;padding:14px;font-size:22px;text-align:center;letter-spacing:8px;font-family:'Inter',monospace;color:#1B4332;outline:none;width:100%}
+.lobby input:focus{border-color:#5D9B4F}
+.lobby button{border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:700;cursor:pointer;transition:all .1s ease;width:100%}
+.lobby button:active{transform:scale(.93);filter:brightness(.85)}
+.btn-create{background:#5D9B4F;color:#fff}
+.btn-join{background:#fff;color:#5D9B4F;border:2px solid #5D9B4F}
+.btn-local{background:#F5FAF6;color:#1B4332;border:1.5px solid #1B4332}
+.btn-back{background:transparent;color:#888;font-size:14px;font-weight:400}
+.lobby .divider{display:flex;align-items:center;gap:10px;color:#aaa;font-size:12px;width:100%}
+.lobby .divider::before,.lobby .divider::after{content:'';flex:1;height:1px;background:#ddd}
+.lobby .scoreboard{display:flex;gap:8px;width:100%}
+.lobby .sb-card{flex:1;background:#fff;border-radius:12px;padding:10px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.lobby .sb-card .sb-num{font-size:22px;font-weight:900;color:#1B4332}
+.lobby .sb-card .sb-label{font-size:11px;color:#888;margin-top:2px}
+.lobby .sb-card.win .sb-num{color:#5D9B4F}
+.lobby .sb-card.lose .sb-num{color:#C0392B}
+.lobby .recent{width:100%;background:#fff;border-radius:12px;padding:10px 12px;box-shadow:0 2px 8px rgba(0,0,0,.04);max-height:130px;overflow-y:auto;text-align:left}
+.lobby .recent h4{font-size:12px;color:#888;margin-bottom:6px}
+.lobby .recent .row{display:flex;justify-content:space-between;padding:3px 0;font-size:12px;border-bottom:1px solid #f5f5f5;gap:8px}
+.lobby .recent .row:last-child{border-bottom:none}
+.r-win{color:#5D9B4F;font-weight:700}.r-lose{color:#C0392B;font-weight:700}.r-draw{color:#999;font-weight:700}
+.lobby .no-games{font-size:12px;color:#bbb;text-align:center;padding:8px}
+
+/* 游戏界面 */
+.bar{display:flex;align-items:center;padding:12px 16px;border-radius:14px;margin-bottom:10px;gap:10px}
+.bar-top{background:#1B4332;color:#fff}
+.bar-bot{background:#fff;color:#1B4332;border:2px solid #5D9B4F}
+.bar .avatar{font-size:28px;line-height:1}
+.bar .info{flex:1}
+.bar .name{font-size:15px;font-weight:700}
+.bar .timer{font-size:13px;opacity:.7;display:flex;align-items:center;gap:6px}
+.warn-dot{width:10px;height:10px;border-radius:50%;background:#34D399;transition:background .3s}
+.warn-dot.green{background:#34D399}
+.warn-dot.yellow{background:#FBBF24}
+.warn-dot.red{background:#EF4444;animation:pulse .5s infinite alternate}
+@keyframes pulse{from{opacity:1;transform:scale(1)}to{opacity:.4;transform:scale(1.3)}}
+.bar .dot{width:10px;height:10px;border-radius:50%;background:#FFC107}
+.bar .dot.off{opacity:.3}
+.bar .status{font-size:12px;opacity:.6}
+
+.board-wrap{display:flex;justify-content:center;padding:8px;margin:0 auto}
+.board-wrap.alarm{border-radius:18px;animation:alarmGlow .4s infinite alternate}
+@keyframes alarmGlow{from{box-shadow:0 0 0 4px rgba(239,68,68,.3)}to{box-shadow:0 0 0 12px rgba(239,68,68,.8),0 0 30px rgba(239,68,68,.4)}}
+.board{position:relative;width:min(88vw,360px);height:min(88vw,360px);border-radius:14px;overflow:hidden;box-shadow:0 8px 32px rgba(0,0,0,.15),0 2px 8px rgba(0,0,0,.08)}
+.squares{display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);width:100%;height:100%}
+.sq{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:min(8.5vw,36px);cursor:pointer;position:relative;transition:all .15s}
+.sq.light{background:#E6F4EA}
+.sq.dark{background:#5D9B4F}
+.sq.selected{box-shadow:inset 0 0 0 3px #FFC107;z-index:2}
+.sq.legal::after{content:'';position:absolute;width:30%;height:30%;border-radius:50%;background:rgba(27,67,50,.25)}
+.sq.legal-capture::after{content:'';position:absolute;width:85%;height:85%;border-radius:50%;border:3px solid rgba(27,67,50,.35)}
+.sq.last-move{background:rgba(255,193,7,.25)}
+.sq.check{background:rgba(244,67,54,.35)!important}
+.sq:active{transform:scale(.94)}
+.piece{pointer-events:none;line-height:1;filter:drop-shadow(1px 2px 3px rgba(0,0,0,.25));transition:transform .2s}
+.sq:active .piece{transform:scale(.88)}
+.piece.captured{animation:captureBoom .35s ease-out forwards}
+@keyframes captureBoom{0%{transform:scale(1);opacity:1}30%{transform:scale(1.6);opacity:.8}100%{transform:scale(2.5);opacity:0}}
+.piece.landed{animation:pieceLand .28s ease-out}
+@keyframes pieceLand{0%{transform:scale(1.4) translateY(-10px);opacity:.5}25%{transform:scale(.82) translateY(4px);opacity:1}45%{transform:scale(1.03) translateY(-2px)}100%{transform:scale(1) translateY(0);opacity:1}}
+.piece.lifted{animation:pieceLift .15s ease-in forwards}
+@keyframes pieceLift{0%{transform:scale(1) translateY(0)}100%{transform:scale(1.15) translateY(-4px)}}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;pointer-events:none;animation:sparkFly .5s ease-out forwards}
+@keyframes sparkFly{0%{transform:translate(0,0) scale(1);opacity:1}100%{transform:translate(var(--sx),var(--sy)) scale(0);opacity:0}}
+.white-piece{color:var(--wc);text-shadow:1px 1px 0 rgba(255,255,255,.35),2px 2px 4px rgba(0,0,0,.25);filter:none}
+.black-piece{color:var(--bc);text-shadow:1px 1px 0 rgba(255,255,255,.2),2px 2px 4px rgba(0,0,0,.35);filter:none}
+.turn{text-align:center;padding:10px;font-size:14px;font-weight:700;color:#5D9B4F}
+.turn .arrow{display:inline-block;animation:bounce .6s infinite alternate}
+@keyframes bounce{from{transform:translateY(0)}to{transform:translateY(4px)}}
+.actions{display:flex;gap:10px;padding:10px 0;justify-content:center}
+.btn-g{padding:10px 20px;border-radius:10px;border:none;font-size:14px;font-weight:700;cursor:pointer;transition:all .1s ease}
+.btn-g:active{transform:scale(.93);filter:brightness(.85)}
+.btn-new{background:#5D9B4F;color:#fff}
+.btn-leave{background:transparent;color:#999;border:none;font-size:13px}
+
+.overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.5);z-index:100;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal{background:#fff;border-radius:18px;padding:28px 24px;text-align:center;max-width:320px;width:90%;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.modal .emoji{font-size:56px;margin-bottom:8px}
+.modal h2{font-size:22px;color:#1B4332;margin-bottom:4px}
+.modal p{font-size:14px;color:#5D9B4F;margin-bottom:16px}
+.modal .btn-g{width:100%;margin-bottom:8px}
+.modal .btn-sub{background:#fff;color:#1B4332;border:1.5px solid #1B4332}
+
+.promo-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.4);z-index:200;align-items:center;justify-content:center}
+.promo-overlay.show{display:flex}
+.promo-panel{background:#fff;border-radius:16px;padding:20px;display:flex;gap:12px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
+.promo-panel button{width:56px;height:56px;border-radius:12px;border:2px solid #E6F4EA;background:#F5FAF6;font-size:30px;cursor:pointer;transition:all .15s}
+.promo-panel button:hover,.promo-panel button:active{border-color:#5D9B4F;background:#E6F4EA;transform:scale(1.1)}
+
+/* 等待对手遮罩 */
+.waiting{display:none;position:absolute;top:0;left:0;right:0;bottom:0;background:rgba(27,67,50,.6);z-index:50;align-items:center;justify-content:center;border-radius:14px;flex-direction:column;gap:12px;color:#fff;font-size:15px}
+.waiting.show{display:flex}
+.spinner{width:36px;height:36px;border:3px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1B4332;color:#fff;padding:10px 20px;border-radius:20px;font-size:14px;opacity:0;transition:opacity .4s;pointer-events:none;z-index:300}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- 大厅 -->
+<div class="lobby show" id="lobby">
+  <div class="cat" id="lobby-cat" onclick="cycleCat()" title="点我换猫 🐱">🐱</div>
+  <h1 id="lobby-title">承哲与老爸的国际象棋 <span style="font-size:10px;color:#ccc">v5</span></h1>
+  <div class="card" style="padding:16px;gap:10px">
+    <h3 style="font-size:14px;margin-bottom:2px">你是谁？</h3>
+    <div style="display:flex;gap:10px">
+      <button class="btn-create" id="btn-role-dad" onclick="clickSound();pickRole('dad')" style="flex:1;font-size:15px">🐵 我是老爸</button>
+      <button class="btn-join" id="btn-role-son" onclick="clickSound();pickRole('son')" style="flex:1;font-size:15px">🐍 我是承哲</button>
+    </div>
+  </div>
+  <div class="scoreboard" id="scoreboard">
+    <div class="sb-card win"><div class="sb-num" id="dad-wins">0</div><div class="sb-label">🐵 老爸胜</div></div>
+    <div class="sb-card lose"><div class="sb-num" id="son-wins">0</div><div class="sb-label">🐍 承哲胜</div></div>
+    <div class="sb-card"><div class="sb-num" id="draws">0</div><div class="sb-label">🤝 平局</div></div>
+  </div>
+  <div class="recent" id="recent-games"><h4>📋 最近对局</h4><div class="no-games">还没有记录</div></div>
+  <div class="divider">选择身份后开始</div>
+  <button class="btn-create" id="btn-create-room" onclick="clickSound();showCreate()" disabled>📡 创建房间</button>
+  <button class="btn-join" id="btn-join-room" onclick="clickSound();showJoin()" disabled>🔢 加入房间</button>
+  <button class="btn-local" onclick="clickSound();startLocal()">📱 同一台手机玩</button>
+</div>
+
+<!-- 创建房间面板 -->
+<div class="lobby" id="panel-create">
+  <div class="card">
+    <h3>🐱 <span id="create-role-name">老爸</span>的房间</h3>
+    <div class="code-display" id="room-code">----</div>
+    <div class="hint">把这个 4 位数字发给<span id="create-target">承哲</span></div>
+    <div class="spinner" style="margin:0 auto"></div>
+    <p class="hint" id="create-status">等待对手加入...</p>
+  </div>
+  <button class="btn-back" onclick="backLobby()">← 返回</button>
+</div>
+
+<!-- 加入房间面板 -->
+<div class="lobby" id="panel-join">
+  <div class="card">
+    <h3>🔢 输入房间码</h3>
+    <input type="text" id="join-input" maxlength="4" placeholder="0000" inputmode="numeric" pattern="[0-9]*">
+    <button class="btn-join" onclick="clickSound();doJoin()">加入房间</button>
+    <p class="hint" id="join-error" style="color:#C0392B"></p>
+  </div>
+  <button class="btn-back" onclick="clickSound();backLobby()">← 返回</button>
+</div>
+
+<!-- 游戏界面 -->
+<div class="app" id="app">
+  <div class="bar bar-top">
+    <div class="avatar">🐍</div>
+    <div class="info"><div class="name" id="opp-name">承哲</div><div class="status" id="opp-status"></div><div class="timer" id="timer-top"><span class="warn-dot" id="warn-top"></span> 03:00</div></div>
+    <div class="dot" id="dot-top"></div>
+  </div>
+  <div class="board-wrap">
+    <div class="board" id="board">
+      <div class="squares" id="squares"></div>
+      <div class="waiting" id="waiting-overlay"><div class="spinner"></div><span id="waiting-text">对方正在思考...</span></div>
+    </div>
+  </div>
+  <div class="turn" id="turn-indicator"><span class="arrow">⬇</span> 轮到 <span id="turn-name">老爸</span></div>
+  <div class="actions">
+    <button class="btn-g btn-new" id="btn-new" onclick="clickSound();newGame()" style="flex:1">🔄 新对局</button>
+  </div>
+  <div class="bar bar-bot">
+    <div class="avatar">🐵</div>
+    <div class="info"><div class="name" id="my-name">老爸</div><div class="status" id="my-status"></div><div class="timer" id="timer-bot"><span class="warn-dot" id="warn-bot"></span> 03:00</div></div>
+    <div class="dot off" id="dot-bot"></div>
+  </div>
+  <button class="btn-leave" onclick="leaveGame()" style="margin-top:6px">🚪 退出房间</button>
+</div>
+
+<!-- 结果弹窗 -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="emoji" id="result-emoji">👑</div>
+    <h2 id="result-title"></h2>
+    <p id="result-sub"></p>
+    <button class="btn-g btn-new" onclick="clickSound();newGame()">🔄 再来一局</button>
+    <button class="btn-g btn-sub" onclick="clickSound();closeOverlay()">👀 查看棋盘</button>
+  </div>
+</div>
+
+<!-- 升变 -->
+<div class="promo-overlay" id="promo-overlay"><div class="promo-panel" id="promo-panel"></div></div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ========== 状态 ==========
+const PIECE_NONE=0,PAWN=1,KNIGHT=2,BISHOP=3,ROOK=4,QUEEN=5,KING=6;
+const WHITE=8,BLACK=16;
+const TYPE_MASK=7,COLOR_MASK=24;
+function pieceType(p){return p&TYPE_MASK}
+function pieceColor(p){return p&COLOR_MASK}
+function isWhite(p){return pieceColor(p)===WHITE}
+function isBlack(p){return pieceColor(p)===BLACK}
+const PIECE_LABELS={
+  [PAWN|WHITE]:'♙',[KNIGHT|WHITE]:'♘',[BISHOP|WHITE]:'♗',[ROOK|WHITE]:'♖',[QUEEN|WHITE]:'♕',[KING|WHITE]:'♔',
+  [PAWN|BLACK]:'♟',[KNIGHT|BLACK]:'♞',[BISHOP|BLACK]:'♝',[ROOK|BLACK]:'♜',[QUEEN|BLACK]:'♛',[KING|BLACK]:'♚'
+};
+const INITIAL_BOARD=[
+  ROOK|BLACK,KNIGHT|BLACK,BISHOP|BLACK,QUEEN|BLACK,KING|BLACK,BISHOP|BLACK,KNIGHT|BLACK,ROOK|BLACK,
+  PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,PAWN|BLACK,
+  0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+  PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,PAWN|WHITE,
+  ROOK|WHITE,KNIGHT|WHITE,BISHOP|WHITE,QUEEN|WHITE,KING|WHITE,BISHOP|WHITE,KNIGHT|WHITE,ROOK|WHITE
+];
+
+let board=[...INITIAL_BOARD],currentTurn=WHITE,selectedSquare=-1,legalMoves=[],moveHistory=[],gameOver=false,lastMoveFrom=-1,lastMoveTo=-1,timers={[WHITE]:180,[BLACK]:180},timerInterval=null,pendingPromo=null;
+let capturedPiece=null,capturedPos=-1;
+let moveAnim=null;
+
+// 在线模式
+let ws=null,mode='local',myColor='white',roomCode='',opponentConnected=false;
+
+// ========== 引擎 ==========
+function inBounds(r,c){return r>=0&&r<8&&c>=0&&c<8}
+function idx(r,c){return r*8+c}
+function row(i){return Math.floor(i/8)}
+function col(i){return i%8}
+function findKing(color){for(let i=0;i<64;i++)if(board[i]===(KING|color))return i;return -1}
+
+function pseudoMoves(from){
+  let moves=[],p=board[from],r=row(from),c=col(from),type=pieceType(p),color=pieceColor(p),enemy=color===WHITE?BLACK:WHITE,dir=color===WHITE?-1:1;
+  function add(tr,tc){if(!inBounds(tr,tc))return false;let t=board[idx(tr,tc)];if(t===PIECE_NONE){moves.push({from,to:idx(tr,tc)});return true}if(pieceColor(t)===enemy){moves.push({from,to:idx(tr,tc)});return false}return false}
+  function slide(dr,dc){for(let i=1;i<8;i++){let nr=r+dr*i,nc=c+dc*i;if(!add(nr,nc))break}}
+  if(type===PAWN){if(inBounds(r+dir,c)&&board[idx(r+dir,c)]===PIECE_NONE){moves.push({from,to:idx(r+dir,c)});let sr=color===WHITE?6:1;if(r===sr&&board[idx(r+dir*2,c)]===PIECE_NONE)moves.push({from,to:idx(r+dir*2,c)})}for(let dc of[-1,1])if(inBounds(r+dir,c+dc)&&pieceColor(board[idx(r+dir,c+dc)])===enemy)moves.push({from,to:idx(r+dir,c+dc)})}
+  else if(type===KNIGHT)for(let[dr,dc]of[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])add(r+dr,c+dc);
+  else if(type===BISHOP)for(let[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1]])slide(dr,dc);
+  else if(type===ROOK)for(let[dr,dc]of[[-1,0],[1,0],[0,-1],[0,1]])slide(dr,dc);
+  else if(type===QUEEN)for(let[dr,dc]of[[-1,-1],[-1,1],[1,-1],[1,1],[-1,0],[1,0],[0,-1],[0,1]])slide(dr,dc);
+  else if(type===KING)for(let[dr,dc]of[[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]])add(r+dr,c+dc);
+  return moves;
+}
+function getLegalMoves(from){
+  let color=pieceColor(board[from]);
+  return pseudoMoves(from).filter(m=>{let cap=board[m.to];board[m.to]=board[m.from];board[m.from]=PIECE_NONE;let chk=isKingInCheck(color);board[m.from]=board[m.to];board[m.to]=cap;return !chk});
+}
+function isKingInCheck(color){let k=findKing(color);if(k===-1)return true;let enemy=color===WHITE?BLACK:WHITE;for(let i=0;i<64;i++)if(pieceColor(board[i])===enemy&&pseudoMoves(i).some(m=>m.to===k))return true;return false}
+function hasLegalMoves(color){for(let i=0;i<64;i++)if(pieceColor(board[i])===color&&getLegalMoves(i).length>0)return true;return false}
+function makeMove(from,to,promo=QUEEN){
+  let piece=board[from],captured=board[to];
+  if(captured!==PIECE_NONE){playCapture(captured);capturedPiece=PIECE_LABELS[captured];capturedPos=to}
+  else thumpSound();
+  moveAnim={from,to,color:pieceColor(piece)};
+  moveHistory.push({from,to,piece,captured,board:[...board],lastMoveFrom,lastMoveTo});
+  lastMoveFrom=from;lastMoveTo=to;board[to]=piece;board[from]=PIECE_NONE;
+  if(pieceType(piece)===PAWN&&(row(to)===0||row(to)===7))board[to]=(pieceColor(piece)|promo);
+  currentTurn=currentTurn===WHITE?BLACK:WHITE;
+}
+function undoMove(){if(!moveHistory.length)return;let last=moveHistory.pop();board[last.from]=last.piece;board[last.to]=last.captured;lastMoveFrom=last.lastMoveFrom;lastMoveTo=last.lastMoveTo;currentTurn=currentTurn===WHITE?BLACK:WHITE;gameOver=false}
+
+// ========== UI 渲染 ==========
+const squaresEl=document.getElementById('squares'),turnNameEl=document.getElementById('turn-name'),dotTop=document.getElementById('dot-top'),dotBot=document.getElementById('dot-bot'),overlay=document.getElementById('overlay'),timerTop=document.getElementById('timer-top'),timerBot=document.getElementById('timer-bot'),promoOverlay=document.getElementById('promo-overlay'),promoPanel=document.getElementById('promo-panel'),waitingOverlay=document.getElementById('waiting-overlay'),waitingText=document.getElementById('waiting-text');
+
+function render(){
+  squaresEl.innerHTML='';
+  let landedTo=moveAnim?moveAnim.to:-1;
+  let capAt=capturedPos;
+  for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+    let i=idx(r,c),sq=document.createElement('div');
+    sq.className='sq '+((r+c)%2===0?'light':'dark');
+    sq.dataset.index=i;
+    if(i===selectedSquare)sq.classList.add('selected');
+    if(i===lastMoveFrom||i===lastMoveTo)sq.classList.add('last-move');
+    let piece=board[i];
+    // 吃子动画：短时显示被吃棋子
+    if(capAt===i&&capturedPiece&&!piece){
+      let span=document.createElement('span');
+      span.className='piece captured';
+      span.textContent=capturedPiece;
+      sq.appendChild(span);addSparks(sq);
+    }
+    // 移动落地动画
+    else if(piece!==PIECE_NONE){
+      let span=document.createElement('span');
+      span.className='piece '+(isWhite(piece)?'white-piece':'black-piece');
+      if(i===landedTo)span.classList.add('landed');
+      span.textContent=PIECE_LABELS[piece]||'?';
+      sq.appendChild(span);
+    }
+    let lm=legalMoves.find(m=>m.to===i);
+    if(lm){if(board[i]!==PIECE_NONE&&i!==capAt)sq.classList.add('legal-capture');else sq.classList.add('legal')}
+    if(piece!==PIECE_NONE&&(pieceType(piece)===KING)&&isKingInCheck(pieceColor(piece)))sq.classList.add('check');
+    sq.addEventListener('click',()=>onSquareClick(i));
+    squaresEl.appendChild(sq);
+  }
+  setTimeout(()=>{capturedPiece=null;capturedPos=-1},400);
+  setTimeout(()=>{moveAnim=null},300);
+  let name=currentTurn===WHITE?'老爸':'承哲';
+  turnNameEl.textContent=name;
+  dotTop.className='dot '+(currentTurn===BLACK?'':'off');
+  dotBot.className='dot '+(currentTurn===WHITE?'':'off');
+  document.getElementById('turn-indicator').style.color=currentTurn===WHITE?'#5D9B4F':'#1B4332';
+  btnUndo.disabled=true; // 无悔棋
+  // 在线模式：不是我的回合就显示等待
+  if(mode==='online'){
+    let myTurn=(myColor==='white'&&currentTurn===WHITE)||(myColor==='black'&&currentTurn===BLACK);
+    if(myTurn||!opponentConnected||gameOver)waitingOverlay.classList.remove('show');
+    else{waitingText.textContent='对方正在思考...';waitingOverlay.classList.add('show')}
+  }
+}
+
+// ========== 点击交互 ==========
+function onSquareClick(i){
+  if(gameOver)return;if(pendingPromo)return;
+  // 在线模式检查回合
+  if(mode==='online'){
+    let myTurn=(myColor==='white'&&currentTurn===WHITE)||(myColor==='black'&&currentTurn===BLACK);
+    if(!myTurn||!opponentConnected)return;
+  }
+  let piece=board[i];
+  if(selectedSquare!==-1){
+    let move=legalMoves.find(m=>m.to===i);
+    if(move){
+      let p=board[selectedSquare];
+      if(pieceType(p)===PAWN&&(row(move.to)===0||row(move.to)===7)){pendingPromo=move;showPromoPanel();return}
+      executeMove(move);return;
+    }
+    if(piece!==PIECE_NONE&&pieceColor(piece)===currentTurn){selectPiece(i);return}
+    selectedSquare=-1;legalMoves=[];render();return;
+  }
+  if(piece!==PIECE_NONE&&pieceColor(piece)===currentTurn)selectPiece(i);
+}
+function addSparks(el){
+  let colors=['#FFD700','#FFC107','#FF6B6B','#7CC2FF','#FFF'];
+  for(let i=0;i<8;i++){
+    let s=document.createElement('div');s.className='spark';
+    s.style.cssText=`left:50%;top:50%;--sx:${(Math.random()-.5)*80}px;--sy:${(Math.random()-.5)*80-20}px;background:${colors[i%colors.length]};animation-delay:${Math.random()*.1}s`;
+    el.appendChild(s);
+  }
+}
+function selectPiece(i){selectedSquare=i;legalMoves=getLegalMoves(i);render()
+  // 选中棋子放大效果
+  setTimeout(()=>{let el=document.querySelector('.sq.selected .piece');if(el){el.classList.add('lifted');setTimeout(()=>el.classList.remove('lifted'),150)}},10)
+}
+function executeMove(move){
+  makeMove(move.from,move.to);
+  if(mode==='online'&&ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'move',move,board,turn:currentTurn,from:move.from,to:move.to}));
+  selectedSquare=-1;legalMoves=[];render();checkGameState();
+}
+function showPromoPanel(){
+  promoPanel.innerHTML='';let color=pieceColor(board[pendingPromo.from]);
+  for(let o of[QUEEN,ROOK,BISHOP,KNIGHT]){
+    let btn=document.createElement('button');btn.textContent=PIECE_LABELS[o|color]||'?';
+    btn.onclick=()=>{let move=pendingPromo;pendingPromo=null;promoOverlay.classList.remove('show');makeMove(move.from,move.to,o);executeMove(move);};
+    promoPanel.appendChild(btn);
+  }
+  promoOverlay.classList.add('show');
+}
+function checkGameState(){
+  if(!hasLegalMoves(currentTurn)){gameOver=true;let inCheck=isKingInCheck(currentTurn);let winner=currentTurn===WHITE?BLACK:WHITE;let wn=winner===WHITE?'老爸':'承哲';let reason=inCheck?'将杀':'逼和';recordGame(inCheck?wn:'',reason);document.getElementById('result-emoji').textContent=inCheck?'👑':'🤝';document.getElementById('result-title').textContent=inCheck?wn+' 胜利！':'平局！';document.getElementById('result-sub').textContent=inCheck?'Checkmate 将杀':'Stalemate 逼和';overlay.classList.add('show');stopTimer();document.querySelector('.board-wrap').classList.remove('alarm');
+    if(inCheck){let isMe=(myRole==='dad'&&winner===WHITE)||(myRole==='son'&&winner===BLACK);if(isMe)playVictory();else playDefeat()}
+    if(mode==='online'&&ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'game_over',result:inCheck?'checkmate':'stalemate',winner:wn}))}
+  render();
+}
+
+// ========== 计时 & 游戏控制 ==========
+function startTimer(){stopTimer();timerInterval=setInterval(()=>{if(gameOver)return;timers[currentTurn]--;updateTimerDisplay();if(timers[currentTurn]<=0){timers[currentTurn]=0;updateTimerDisplay();gameOver=true;let wn=currentTurn===WHITE?'承哲':'老爸';let isMe=(myRole==='dad'&&currentTurn===BLACK)||(myRole==='son'&&currentTurn===WHITE);recordGame(wn,'超时');document.getElementById('result-emoji').textContent='⏰';document.getElementById('result-title').textContent=wn+' 胜利！';document.getElementById('result-sub').textContent='对手超时判负';overlay.classList.add('show');stopTimer();document.querySelector('.board-wrap').classList.remove('alarm');if(isMe)playVictory();else playDefeat();if(mode==='online'&&ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'game_over',result:'timeout',winner:wn}));render()}},1000)}
+function stopTimer(){if(timerInterval){clearInterval(timerInterval);timerInterval=null}}
+function getWarnColor(t){if(t>=120)return'green';if(t>=30)return'yellow';return'red'}
+// ===== 音效 (HTML5 Audio 直出) =====
+function mkDing(hz,dur=.08){
+  let sr=22050,n=Math.floor(sr*dur),db=n*2,buf=new ArrayBuffer(44+db),v=new DataView(buf);
+  function w32(o,x){v.setUint32(o,x,true)}function w16(o,x){v.setUint16(o,x,true)}
+  w32(0,0x46464952);w32(4,36+db);w32(8,0x45564157);w32(12,0x20746d66);w32(16,16);w16(20,1);w16(22,1);w32(24,sr);w32(28,sr*2);w16(32,2);w16(34,16);w32(36,0x61746164);w32(40,db);
+  let s16=new Int16Array(buf,44);
+  for(let i=0;i<n;i++)s16[i]=Math.sin(2*Math.PI*hz*i/sr)*Math.pow(1-i/n,1.5)*20000;
+  return URL.createObjectURL(new Blob([buf],{type:'audio/wav'}));
+}
+function playWav(u){let a=new Audio(u);a.volume=.4;a.play().catch(e=>{})}
+function clickSound(){playWav(mkDing(1200,.04))}
+function thumpSound(){playWav(mkDing(180,.1))}
+function playCapture(piece){
+  let t=pieceType(piece);
+  if(t===PAWN)playWav(mkDing(1100,.06));
+  else if(t===KNIGHT)playWav(mkDing(1000,.06));
+  else if(t===BISHOP)playWav(mkDing(1300,.06));
+  else if(t===ROOK){playWav(mkDing(550,.08));setTimeout(()=>playWav(mkDing(450,.06)),70)}
+  else if(t===QUEEN){playWav(mkDing(800,.08));setTimeout(()=>playWav(mkDing(600,.08)),80);setTimeout(()=>playWav(mkDing(400,.1)),160)}
+}
+function playCheck(){playWav(mkDing(700,.06));setTimeout(()=>playWav(mkDing(900,.06)),80)}
+function playVictory(){playWav(mkDing(800,.12));setTimeout(()=>playWav(mkDing(1000,.1)),130);setTimeout(()=>playWav(mkDing(1200,.08)),250)}
+function playDefeat(){playWav(mkDing(400,.1));setTimeout(()=>playWav(mkDing(280,.1)),120)}
+function playAlert(){playWav(mkDing(800,.05));setTimeout(()=>playWav(mkDing(600,.05)),55)}
+
+function updateTimerDisplay(){
+  let fmt=s=>{let m=Math.floor(s/60),sec=s%60;return String(m).padStart(2,'0')+':'+String(sec).padStart(2,'0')};
+  let tTop=timers[BLACK],tBot=timers[WHITE];
+  timerTop.innerHTML='<span class="warn-dot '+getWarnColor(tTop)+'"></span> '+fmt(tTop);
+  timerBot.innerHTML='<span class="warn-dot '+getWarnColor(tBot)+'"></span> '+fmt(tBot);
+  let wrap=document.querySelector('.board-wrap');
+  let alarm=(tTop<=29&&currentTurn===BLACK)||(tBot<=29&&currentTurn===WHITE);
+  if(alarm&&!gameOver){playAlert();wrap.classList.add('alarm')}
+  else wrap.classList.remove('alarm');
+  // 将军音效
+  if(!gameOver&&isKingInCheck(currentTurn)){if(!turnNameEl.dataset.checked){playCheck();turnNameEl.dataset.checked='1'}}
+  else turnNameEl.dataset.checked='';
+}
+function randColors(){
+  let pairs=[['#DC2626','#111'],['#1E3A5F','#EA580C'],['#7C3AED','#F59E0B'],['#BE185D','#0F766E'],['#1D4ED8','#E11D48'],['#B91C1C','#1A1A2E'],['#9D174D','#1E293B'],['#92400E','#0F172A']];
+  let [wc,bc]=pairs[Math.floor(Math.random()*pairs.length)];
+  document.documentElement.style.setProperty('--wc',wc);
+  document.documentElement.style.setProperty('--bc',bc);
+}
+function newGame(){board=[...INITIAL_BOARD];currentTurn=WHITE;selectedSquare=-1;legalMoves=[];moveHistory=[];gameOver=false;lastMoveFrom=-1;lastMoveTo=-1;pendingPromo=null;capturedPiece=null;capturedPos=-1;moveAnim=null;timers[WHITE]=180;timers[BLACK]=180;randColors();updateTimerDisplay();overlay.classList.remove('show');promoOverlay.classList.remove('show');waitingOverlay.classList.remove('show');startTimer();if(mode==='online'&&ws&&ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({type:'rematch'}));render()}
+function closeOverlay(){overlay.classList.remove('show')}
+
+document.getElementById('btn-new').addEventListener('click',newGame);
+
+// ========== 大厅逻辑 ==========
+const lobbyEl=document.getElementById('lobby'),panelCreate=document.getElementById('panel-create'),panelJoin=document.getElementById('panel-join'),appEl=document.getElementById('app');
+
+let myRole='dad';
+let rolePicked=false;
+let catIndex=0;
+const dadCats=['🐱','🐵','🐒','🐯','🦁','🐸','🐶','🐼'];
+const sonCats=['🐍','🐱','🦎','🐢','🐊','🐲','🐉','🐛'];
+
+function pickRole(role){
+  myRole=role;rolePicked=true;
+  document.getElementById('btn-role-dad').style.outline=role==='dad'?'3px solid #1B4332':'';
+  document.getElementById('btn-role-son').style.outline=role==='son'?'3px solid #1B4332':'';
+  document.getElementById('btn-create-room').disabled=false;
+  document.getElementById('btn-join-room').disabled=false;
+  let name=role==='dad'?'老爸':'承哲';
+  document.getElementById('lobby-title').textContent=name+'与'+(role==='dad'?'承哲':'老爸')+'的国际象棋';
+  randomCat();
+}
+function randomCat(){
+  let pool=myRole==='dad'?dadCats:sonCats;
+  catIndex=Math.floor(Math.random()*pool.length);
+  document.getElementById('lobby-cat').textContent=pool[catIndex];
+}
+function cycleCat(){
+  if(!rolePicked){pickRole('dad');return}
+  let pool=myRole==='dad'?dadCats:sonCats;
+  catIndex=(catIndex+1)%pool.length;
+  document.getElementById('lobby-cat').textContent=pool[catIndex];
+  showToast(pool[catIndex]+' 喵~');
+}
+
+function showCreate(){
+  if(!rolePicked){showToast('请先选择你是谁');return;}
+  lobbyEl.classList.remove('show');panelJoin.classList.remove('show');panelCreate.classList.add('show');
+  let name=myRole==='dad'?'老爸':'承哲';
+  let target=myRole==='dad'?'承哲':'老爸';
+  document.getElementById('create-role-name').textContent=name;
+  document.getElementById('create-target').textContent=target;
+  document.getElementById('create-status').textContent='正在连接服务器...';
+  connectServer(()=>ws.send(JSON.stringify({type:'create',role:myRole})));
+}
+function showJoin(){
+  if(!rolePicked){showToast('请先选择你是谁');return;}
+  lobbyEl.classList.remove('show');panelCreate.classList.remove('show');panelJoin.classList.add('show');
+  document.getElementById('join-input').value='';document.getElementById('join-error').textContent='';
+}
+function backLobby(){
+  panelCreate.classList.remove('show');panelJoin.classList.remove('show');lobbyEl.classList.add('show');
+  if(ws&&!opponentConnected&&!roomCode){ws.close();ws=null}
+}
+function doJoin(){
+  let code=document.getElementById('join-input').value.trim();
+  if(code.length!==4||!/^\d+$/.test(code)){document.getElementById('join-error').textContent='请输入4位数字';return}
+  connectServer(()=>ws.send(JSON.stringify({type:'join',room:code,role:myRole})));
+}
+
+// 移除旧的 createRoom 函数和重复定义
+
+// ========== 战绩 ==========
+function loadStats(){try{return JSON.parse(localStorage.getItem('chess_stats')||'{"dad":0,"son":0,"draw":0,"games":[]}')}catch(e){return{dad:0,son:0,draw:0,games:[]}}}
+function saveStats(s){localStorage.setItem('chess_stats',JSON.stringify(s))}
+function recordGame(winner,reason){
+  let s=loadStats();
+  if(winner==='老爸')s.dad++;else if(winner==='承哲')s.son++;else s.draw++;
+  s.games.unshift({winner,reason,time:new Date().toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})});
+  if(s.games.length>20)s.games=s.games.slice(0,20);
+  saveStats(s);
+  updateScoreboard();
+}
+function updateScoreboard(){
+  let s=loadStats();
+  document.getElementById('dad-wins').textContent=s.dad;
+  document.getElementById('son-wins').textContent=s.son;
+  document.getElementById('draws').textContent=s.draw;
+  let rec=document.getElementById('recent-games');
+  if(s.games.length===0){rec.innerHTML='<h4>📋 最近对局</h4><div class="no-games">还没有记录</div>';return}
+  let html='<h4>📋 最近对局</h4>';
+  s.games.slice(0,10).forEach(g=>{
+    let cls=g.winner==='老爸'?'r-win':g.winner==='承哲'?'r-lose':'r-draw';
+    let icon=g.winner==='老爸'?'👑':g.winner==='承哲'?'💀':'🤝';
+    html+=`<div class="row"><span>${icon} <span class="${cls}">${g.winner||'平局'}</span> · ${g.reason}</span><span style="color:#bbb;font-size:11px">${g.time}</span></div>`;
+  });
+  rec.innerHTML=html;
+}
+
+// ========== WebSocket ==========
+const SERVER_URL=(location.protocol==='https:'?'wss://':'ws://')+location.host;
+function connectServer(onOpen){
+  if(ws&&ws.readyState===WebSocket.OPEN){if(onOpen)onOpen();return}
+  try{ws=new WebSocket(SERVER_URL)}catch(e){return}
+  ws.onopen=()=>{if(onOpen){onOpen();return}ws.send(JSON.stringify({type:'create'}))};
+  ws.onmessage=(e)=>{
+    let msg;
+    try{msg=JSON.parse(e.data)}catch(ex){return}
+    switch(msg.type){
+      case 'created':
+        roomCode=msg.room;myColor=msg.color;myRole=msg.role||'dad';mode='online';
+        document.getElementById('room-code').textContent=roomCode;
+        document.getElementById('create-status').textContent='等待对手加入...';
+        break;
+      case 'joined':
+        roomCode=msg.room;myColor=msg.color;myRole=msg.role||'son';mode='online';
+        startOnlineGame();
+        break;
+      case 'opponent_joined':
+        opponentConnected=true;
+        document.getElementById('create-status').textContent='✅ 承哲已加入！';
+        setTimeout(startOnlineGame,600);
+        break;
+      case 'opponent_move':
+        if(myColor==='white'){handleRemoteMove(msg);}
+        else{handleRemoteMove(msg);}
+        break;
+      case 'game_over':
+        gameOver=true;
+        document.getElementById('result-emoji').textContent=msg.result==='checkmate'?'👑':'🤝';
+        document.getElementById('result-title').textContent=msg.result==='checkmate'?msg.winner+' 胜利！':'平局！';
+        document.getElementById('result-sub').textContent=msg.result==='checkmate'?'Checkmate 将杀':'Stalemate 逼和';
+        overlay.classList.add('show');stopTimer();
+        break;
+      case 'rematch':
+        newGame();
+        break;
+      case 'opponent_left':
+        opponentConnected=false;
+        waitingText.textContent='对方已离开房间';
+        waitingOverlay.classList.add('show');
+        showToast('对方离开了房间');
+        break;
+      case 'error':
+        document.getElementById('join-error').textContent=msg.msg;
+        break;
+    }
+  };
+  ws.onerror=()=>{
+    if(document.getElementById('create-status'))document.getElementById('create-status').textContent='❌ 连接失败，请检查网络';
+  };
+  ws.onclose=()=>{if(mode==='online'){showToast('与服务器断开连接');waitingText.textContent='连接已断开';waitingOverlay.classList.add('show')}};
+}
+
+function handleRemoteMove(msg){
+  let oldPiece=board[msg.to];
+  if(oldPiece!==PIECE_NONE){capturedPiece=PIECE_LABELS[oldPiece];capturedPos=msg.to;playCapture(oldPiece)}
+  else thumpSound();
+  moveAnim={from:msg.from,to:msg.to,color:pieceColor(board[msg.from])};
+  board=msg.board;currentTurn=msg.turn;lastMoveFrom=msg.from;lastMoveTo=msg.to;
+  selectedSquare=-1;legalMoves=[];render();checkGameState();
+}
+function startOnlineGame(){
+  panelCreate.classList.remove('show');panelJoin.classList.remove('show');appEl.classList.add('show');
+  opponentConnected=true;newGame();
+  let myName=myRole==='dad'?'老爸':'承哲';
+  let oppName=myRole==='dad'?'承哲':'老爸';
+  document.getElementById('opp-name').textContent=oppName;
+  document.getElementById('my-name').textContent=myName;
+}
+function startLocal(){
+  mode='local';myColor='white';opponentConnected=true;
+  lobbyEl.classList.remove('show');panelCreate.classList.remove('show');panelJoin.classList.remove('show');appEl.classList.add('show');
+  newGame();
+}
+function leaveGame(){
+  if(ws){ws.close();ws=null}
+  mode='local';roomCode='';opponentConnected=false;
+  appEl.classList.remove('show');lobbyEl.classList.add('show');
+  stopTimer();
+}
+
+// Toast
+function showToast(text){
+  let t=document.getElementById('toast');t.textContent=text;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2000);
+}
+
+// 初始化
+randColors();
+render();
+updateTimerDisplay();
+updateScoreboard();
+// PWA Service Worker
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
